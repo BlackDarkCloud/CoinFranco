@@ -1,0 +1,13 @@
+{
+  "name": "Le Coin Francophone Ghana",
+  "short_name": "LCFG",
+  "description": "Le digital au service de la communauté francophone.",
+  "start_url": "/fr",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#232b52",
+  "lang": "fr",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

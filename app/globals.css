@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-sand font-sans text-ink-900 antialiased;
+  }
+  h1, h2, h3 {
+    @apply text-ink-950;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-gold-400 ring-offset-2 ring-offset-sand;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply btn bg-ink-800 text-white shadow-sm hover:bg-ink-900 active:bg-ink-950;
+  }
+  .btn-gold {
+    @apply btn bg-gold-400 text-ink-950 shadow-sm hover:bg-gold-300;
+  }
+  .btn-secondary {
+    @apply btn border border-ink-200 bg-white text-ink-800 hover:border-ink-300 hover:bg-ink-50;
+  }
+  .btn-ghost {
+    @apply btn px-3 text-ink-700 hover:bg-ink-50;
+  }
+  .btn-danger {
+    @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+  }
+  .btn-sm {
+    @apply min-h-9 rounded-lg px-3 text-xs;
+  }
+  .input {
+    @apply block min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-[15px] text-ink-900
+      placeholder:text-ink-300 focus:border-ink-500 focus:outline-none focus:ring-4 focus:ring-ink-100;
+  }
+  textarea.input {
+    @apply py-2.5;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink-800;
+  }
+  .hint {
+    @apply mt-1 text-xs text-ink-400;
+  }
+  .card {
+    @apply rounded-2xl border border-ink-100 bg-white shadow-card;
+  }
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .section-title {
+    @apply font-display text-2xl font-semibold tracking-tight text-ink-950 sm:text-3xl;
+  }
+  .kente {
+    background-image: repeating-linear-gradient(
+      90deg,
+      #f5b024 0 14px,
+      #1f9d55 14px 20px,
+      #161b36 20px 34px,
+      #e8920c 34px 40px
+    );
+  }
+}
