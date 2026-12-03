@@ -15,6 +15,8 @@ export type ProductInitial = {
   title: string;
   description: string;
   category_id: string;
+  kind: 'product' | 'service';
+  price_type: 'fixed' | 'from' | 'quote';
   price: string;
   condition: 'new' | 'used';
   quantity: number;
@@ -32,16 +34,46 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export function ProductForm({
   userId,
   categories,
+  serviceCategories,
+  allowedKinds,
+  startKind,
   cities,
   businesses,
   initial
 }: {
   userId: string;
   categories: Option[];
+  serviceCategories: Option[];
+  allowedKinds: ('product' | 'service')[];
+  startKind: 'product' | 'service';
   cities: City[];
   businesses: { id: string; name: string }[];
   initial?: ProductInitial;
 }) {
+  const [kind, setKind] = useState<'product' | 'service'>(initial?.kind ?? startKind);
+  const [priceType, setPriceType] = useState<'fixed' | 'from' | 'quote'>(initial?.price_type ?? 'fixed');
+  const isService = kind === 'service';
+  const shownCategories = isService ? serviceCategories : categories;
+  return <ProductFormInner {...{ userId, shownCategories, allowedKinds, kind, setKind, priceType, setPriceType, isService, cities, businesses, initial }} />;
+}
+
+type InnerProps = {
+  userId: string;
+  shownCategories: Option[];
+  allowedKinds: ('product' | 'service')[];
+  kind: 'product' | 'service';
+  setKind: (k: 'product' | 'service') => void;
+  priceType: 'fixed' | 'from' | 'quote';
+  setPriceType: (p: 'fixed' | 'from' | 'quote') => void;
+  isService: boolean;
+  cities: City[];
+  businesses: { id: string; name: string }[];
+  initial?: ProductInitial;
+};
+
+function ProductFormInner({
+  userId, shownCategories: categories, allowedKinds, kind, setKind, priceType, setPriceType, isService, cities, businesses, initial
+}: InnerProps) {
   const t = useTranslations('publish');
   const tc = useTranslations('common');
   const tErr = useTranslations('errors');
@@ -94,7 +126,7 @@ export function ProductForm({
           setStage('idle');
           return;
         }
-        router.push('/vendeur');
+        router.push(res.ok === 'publish.submittedForReview' ? '/vendeur?posted=review' : '/vendeur?posted=live');
         router.refresh();
       } catch (err) {
         setError(tErr((err as Error).message === 'upload_failed' ? 'upload_failed' : 'generic'));
@@ -106,10 +138,23 @@ export function ProductForm({
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
+      <input type="hidden" name="kind" value={kind} />
       {error ? <Alert>{error}</Alert> : null}
 
+      {!initial && allowedKinds.length > 1 ? (
+        <div role="tablist" className="grid grid-cols-2 gap-2 rounded-2xl bg-ink-100 p-1.5">
+          {(['product', 'service'] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
+              className={`min-h-11 rounded-xl text-sm font-semibold transition ${kind === k ? 'bg-white text-ink-950 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}>
+              {t(k === 'product' ? 'kindProduct' : 'kindService')}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <p className="rounded-xl border border-gold-200 bg-gold-50 px-4 py-3 text-sm text-gold-800">{t('noFood')}</p>
+
       <section className="card space-y-5 p-6">
-        <Field label={t('productTitle')} htmlFor="title">
+        <Field label={isService ? t('serviceTitle') : t('productTitle')} htmlFor="title">
           <input id="title" name="title" required minLength={3} maxLength={120} defaultValue={initial?.title} className="input" />
         </Field>
         <Field label={t('description')} htmlFor="description">
@@ -160,18 +205,33 @@ export function ProductForm({
             ))}
           </select>
         </Field>
-        <Field label={t('price')} htmlFor="price">
-          <input id="price" name="price" inputMode="decimal" required pattern="^\d+([.,]\d{1,2})?$" defaultValue={initial?.price} placeholder="300" className="input" />
-        </Field>
-        <Field label={t('condition')} htmlFor="condition">
-          <select id="condition" name="condition" defaultValue={initial?.condition ?? 'new'} className="input">
-            <option value="new">{tc('new')}</option>
-            <option value="used">{tc('used')}</option>
-          </select>
-        </Field>
-        <Field label={t('quantity')} htmlFor="quantity">
-          <input id="quantity" name="quantity" type="number" min={0} max={100000} required defaultValue={initial?.quantity ?? 1} className="input" />
-        </Field>
+        {isService ? (
+          <Field label={t('priceType')} htmlFor="price_type">
+            <select id="price_type" name="price_type" value={priceType} onChange={(e) => setPriceType(e.target.value as 'fixed')} className="input">
+              <option value="fixed">{t('priceFixed')}</option>
+              <option value="from">{t('priceFrom')}</option>
+              <option value="quote">{t('priceQuote')}</option>
+            </select>
+          </Field>
+        ) : <input type="hidden" name="price_type" value="fixed" />}
+        {!(isService && priceType === 'quote') ? (
+          <Field label={t('price')} htmlFor="price">
+            <input id="price" name="price" inputMode="decimal" required pattern="^\d+([.,]\d{1,2})?$" defaultValue={initial?.price} placeholder="300" className="input" />
+          </Field>
+        ) : null}
+        {!isService ? (
+          <>
+            <Field label={t('condition')} htmlFor="condition">
+              <select id="condition" name="condition" defaultValue={initial?.condition ?? 'new'} className="input">
+                <option value="new">{tc('new')}</option>
+                <option value="used">{tc('used')}</option>
+              </select>
+            </Field>
+            <Field label={t('quantity')} htmlFor="quantity">
+              <input id="quantity" name="quantity" type="number" min={0} max={100000} required defaultValue={initial?.quantity ?? 1} className="input" />
+            </Field>
+          </>
+        ) : null}
         {!initial && businesses.length > 0 ? (
           <Field label={t('sellAs')} htmlFor="business_id">
             <select id="business_id" name="business_id" className="input" defaultValue="">
@@ -188,23 +248,25 @@ export function ProductForm({
       </section>
 
       <section className="card space-y-5 p-6">
-        <div className="flex flex-wrap gap-6">
-          <label className="flex items-center gap-2.5 text-sm font-medium">
-            <input type="checkbox" name="pickup_available" defaultChecked={initial?.pickup_available ?? true} className="h-5 w-5 rounded border-ink-300 text-ink-800" />
-            {t('pickupAvailable')}
-          </label>
-          <label className="flex items-center gap-2.5 text-sm font-medium">
-            <input type="checkbox" name="delivery_available" defaultChecked={initial?.delivery_available ?? false} className="h-5 w-5 rounded border-ink-300 text-ink-800" />
-            {t('deliveryAvailable')}
-          </label>
-        </div>
+        {!isService ? (
+          <div className="flex flex-wrap gap-6">
+            <label className="flex items-center gap-2.5 text-sm font-medium">
+              <input type="checkbox" name="pickup_available" defaultChecked={initial?.pickup_available ?? true} className="h-5 w-5 rounded border-ink-300 accent-leaf-700" />
+              {t('pickupAvailable')}
+            </label>
+            <label className="flex items-center gap-2.5 text-sm font-medium">
+              <input type="checkbox" name="delivery_available" defaultChecked={initial?.delivery_available ?? false} className="h-5 w-5 rounded border-ink-300 accent-leaf-700" />
+              {t('deliveryAvailable')}
+            </label>
+          </div>
+        ) : null}
         <fieldset>
-          <legend className="label">{t('cities')}</legend>
+          <legend className="label">{isService ? t('serviceCities') : t('cities')}</legend>
           <div className="flex flex-wrap gap-2">
             {cities.map((c) => (
               <label key={c.id} className="cursor-pointer">
                 <input type="checkbox" name="city_ids" value={c.id} defaultChecked={initial ? initial.city_ids.includes(c.id) : c.id === cities[0]?.id} className="peer sr-only" />
-                <span className="badge border border-ink-200 bg-white px-3.5 py-2 text-sm text-ink-600 peer-checked:border-ink-800 peer-checked:bg-ink-800 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gold-400">
+                <span className="badge border border-ink-200 bg-white px-3.5 py-2 text-sm text-ink-600 peer-checked:border-ink-950 peer-checked:bg-ink-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gold-400">
                   {c.name}
                 </span>
               </label>

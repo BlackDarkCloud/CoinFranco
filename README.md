@@ -129,3 +129,27 @@ Lines marked "must fail" are expected permission errors.
 - One product per checkout (no multi-seller cart yet).
 - Notifications (email/in-app) come with Phase 6; sellers see new orders in their dashboard.
 - Phone OTP verification needs an SMS provider (Hubtel, Arkesel...) and is not wired yet.
+
+
+---
+
+## Update 2 — Sellers, approvals, services (run migration 4)
+
+**Already deployed? Do only this:**
+1. Supabase → SQL editor → run `supabase/migrations/20261203000004_sellers_moderation.sql` (safe on your live DB).
+2. Deploy the new code.
+3. Optional demo data: edit the e-mail at the top of `supabase/seed_demo.sql`, run it (this replaces the SQL that failed: it looks up your real user id, real category ids and cities).
+4. Optional e-mails: add `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_NOTIFY_EMAIL` in Vercel.
+
+**Flow**
+- Visitors are asked *buy or sell* on first visit. Buyers: quick sign-up, confirm e-mail, shop.
+- Sellers: sign up → confirm e-mail → application (identity, selfie, phone, location, profession, origin) → admin reviews at `/admin/candidatures` (approve / request changes / reject) → seller is notified in-app and by e-mail → seller sets shop name + payout account → posts.
+- Until a seller has **100 completed sales**, every new or edited listing waits in `/admin/produits`. Admins can reject, remove or delete any listing at any time. Threshold: `platform_settings.auto_approve_after_sales`.
+- Sellers can post **products and services**. Food is blocked in the database (category domains), not only in the form. Services have no checkout: buyers send a quote request that the seller sees under *Demandes de devis*.
+- Identity documents sit in a private bucket; admins see them through 10-minute signed links.
+
+**Needs your setup**
+- *Phone SMS codes*: Supabase → Auth → Providers → Phone, with an SMS provider (e.g. Twilio). Then run `update platform_settings set value='1' where key='require_phone_otp';`. Until then the phone is collected and checked by the admin.
+- *Make yourself a test seller* (super admin only): `select public.admin_grant_seller('<your user id>');`
+- Admin roles: `business_verifier` (applications), `marketplace_moderator` (listings), `finance_admin`, `super_admin` (everything).
+- Not built yet: admin-triggered payouts and refunds (Phase 6).

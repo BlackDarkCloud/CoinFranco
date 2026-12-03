@@ -1,5 +1,6 @@
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
+import { requireActiveSeller } from '@/lib/data/seller';
 import { ORDER_COLS, type OrderRow } from '@/lib/data/orders';
 import { formatGHS } from '@/lib/money';
 import { ActionForm } from '@/components/action-form';
@@ -19,6 +20,7 @@ const NEXT: Record<string, string[]> = {
 export default async function SellerOrdersPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  await requireActiveSeller();
   const t = await getTranslations('seller');
   const to = await getTranslations('orders');
   const tc = await getTranslations('common');

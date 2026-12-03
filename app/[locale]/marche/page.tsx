@@ -8,7 +8,7 @@ import { EmptyState, PageHeader } from '@/components/ui';
 
 const PAGE_SIZE = 24;
 
-type Search = { q?: string; cat?: string; city?: string; cond?: string; min?: string; max?: string; sort?: string; page?: string };
+type Search = { type?: string; q?: string; cat?: string; city?: string; cond?: string; min?: string; max?: string; sort?: string; page?: string };
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -24,7 +24,9 @@ export default async function MarketPage({ params, searchParams }: { params: Pro
   const tc = await getTranslations('common');
   const tn = await getTranslations('nav');
 
-  const [categories, cities] = await Promise.all([getCategories('product'), getCities()]);
+  const kind = sp.type === 'service' ? 'service' : sp.type === 'product' ? 'product' : null;
+  const [productCats, serviceCats, cities] = await Promise.all([getCategories('product'), getCategories('service'), getCities()]);
+  const categories = kind === 'service' ? serviceCats : kind === 'product' ? productCats : [...productCats, ...serviceCats];
   const page = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1);
   const city = cities.find((c) => c.slug === sp.city);
   const cat = categories.find((c) => c.slug === sp.cat);
@@ -35,6 +37,7 @@ export default async function MarketPage({ params, searchParams }: { params: Pro
     .select(city ? PRODUCT_CARD_SELECT.replace('product_cities(', 'product_cities!inner(city_id, ') : PRODUCT_CARD_SELECT, { count: 'exact' })
     .eq('status', 'active')
     .gt('quantity', 0);
+  if (kind) query = query.eq('kind', kind);
 
   if (sp.q?.trim()) query = query.textSearch('search', sp.q.trim().slice(0, 100), { type: 'websearch', config: 'simple' });
   if (cat) query = query.in('category_id', withDescendants(categories, cat.id));
@@ -61,9 +64,17 @@ export default async function MarketPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="container py-10">
-      <PageHeader title={t('title')} subtitle={t('subtitle')} action={<Link href="/marche/publier" className="btn-gold">{tn('sell')}</Link>} />
+      <PageHeader title={t('title')} subtitle={t('subtitle')} action={<Link href="/vendre" className="btn-gold">{tn('sell')}</Link>} />
+
+      <div role="tablist" className="mb-6 inline-flex rounded-2xl bg-ink-100 p-1.5 text-sm font-semibold">
+        {([['', t('tabAll')], ['product', t('tabProducts')], ['service', t('tabServices')]] as const).map(([k, label]) => (
+          <Link key={k} role="tab" aria-selected={(kind ?? '') === k} href={{ pathname: '/marche', query: { ...sp, type: k || undefined, cat: undefined, page: undefined } }}
+            className={`rounded-xl px-4 py-2 transition ${(kind ?? '') === k ? 'bg-ink-950 text-white shadow-sm' : 'text-ink-500 hover:text-ink-900'}`}>{label}</Link>
+        ))}
+      </div>
 
       <form className="card mb-8 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1.2fr_1fr_1fr_0.8fr_0.8fr_1fr_auto]" role="search">
+        {kind ? <input type="hidden" name="type" value={kind} /> : null}
         <input name="q" defaultValue={sp.q} placeholder={t('searchPlaceholder')} aria-label={tc('search')} className="input" />
         <select name="cat" defaultValue={sp.cat ?? ''} aria-label={tc('category')} className="input">
           <option value="">{t('allCategories')}</option>
@@ -98,7 +109,7 @@ export default async function MarketPage({ params, searchParams }: { params: Pro
 
       {products.length ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-          {products.map((p) => <ProductCard key={p.id} p={p} locale={locale} newLabel={tc('new')} usedLabel={tc('used')} />)}
+          {products.map((p) => <ProductCard key={p.id} p={p} locale={locale} newLabel={tc('new')} usedLabel={tc('used')} serviceLabel={t('serviceBadge')} quoteLabel={t('priceQuote')} fromLabel={t('priceFromPrefix')} />)}
         </div>
       ) : (
         <EmptyState title={t('empty')} />

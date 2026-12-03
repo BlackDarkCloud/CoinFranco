@@ -23,10 +23,19 @@
       disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-primary {
-    @apply btn bg-ink-800 text-white shadow-sm hover:bg-ink-900 active:bg-ink-950;
+    @apply btn bg-ink-950 text-white shadow-sm hover:bg-ink-800;
   }
   .btn-gold {
     @apply btn bg-gold-400 text-ink-950 shadow-sm hover:bg-gold-300;
+  }
+  .btn-ruby {
+    @apply btn bg-ruby-600 text-white shadow-sm hover:bg-ruby-700;
+  }
+  .btn-leaf {
+    @apply btn bg-leaf-700 text-white shadow-sm hover:bg-leaf-800;
+  }
+  .btn-lg {
+    @apply min-h-12 rounded-xl px-6 text-[15px];
   }
   .btn-secondary {
     @apply btn border border-ink-200 bg-white text-ink-800 hover:border-ink-300 hover:bg-ink-50;
@@ -42,7 +51,7 @@
   }
   .input {
     @apply block min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-[15px] text-ink-900
-      placeholder:text-ink-300 focus:border-ink-500 focus:outline-none focus:ring-4 focus:ring-ink-100;
+      placeholder:text-ink-300 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-gold-200;
   }
   textarea.input {
     @apply py-2.5;
@@ -62,13 +71,15 @@
   .section-title {
     @apply font-display text-2xl font-semibold tracking-tight text-ink-950 sm:text-3xl;
   }
+  /* Ghana flag stripe: red / gold / green */
   .kente {
-    background-image: repeating-linear-gradient(
-      90deg,
-      #f5b024 0 14px,
-      #1f9d55 14px 20px,
-      #161b36 20px 34px,
-      #e8920c 34px 40px
-    );
+    background-image: linear-gradient(90deg, #ce1126 0 33.33%, #fcd116 33.33% 66.66%, #006b3f 66.66% 100%);
+  }
+  .kente-thin {
+    background-image: repeating-linear-gradient(90deg, #ce1126 0 24px, #fcd116 24px 48px, #006b3f 48px 72px, #080808 72px 78px);
+  }
+  .grain {
+    background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
+    background-size: 22px 22px;
   }
 }

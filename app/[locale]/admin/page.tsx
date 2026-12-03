@@ -2,6 +2,8 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
 import { getMyRoles, hasRole } from '@/lib/data/catalog';
 import { formatGHS } from '@/lib/money';
+import { getAdminCounts } from '@/lib/data/seller';
+import { Link } from '@/i18n/navigation';
 
 type Line = { account_code: string; debit_pesewas: number; credit_pesewas: number };
 
@@ -12,6 +14,7 @@ export default async function AdminOverview({ params }: { params: Promise<{ loca
   const supabase = await createClient();
   const roles = await getMyRoles();
   const finance = hasRole(roles, 'finance_admin');
+  const counts = await getAdminCounts();
 
   const [{ count: members }, { count: products }, { count: orders }] = await Promise.all([
     supabase.from('profiles').select('id', { count: 'exact', head: true }),
@@ -47,6 +50,17 @@ export default async function AdminOverview({ params }: { params: Promise<{ loca
   }
 
   return (
+    <>
+    <div className="mb-8 grid gap-4 sm:grid-cols-2">
+      <Link href="/admin/candidatures" className="card flex items-center justify-between border-l-4 border-l-ruby-600 p-5 transition hover:shadow-lg">
+        <div><p className="text-sm text-ink-500">{t('applicationsWaiting')}</p><p className="mt-1 font-display text-3xl font-semibold">{counts.applications}</p></div>
+        <span className="text-2xl text-ink-300" aria-hidden>→</span>
+      </Link>
+      <Link href="/admin/produits" className="card flex items-center justify-between border-l-4 border-l-gold-400 p-5 transition hover:shadow-lg">
+        <div><p className="text-sm text-ink-500">{t('listingsWaiting')}</p><p className="mt-1 font-display text-3xl font-semibold">{counts.products}</p></div>
+        <span className="text-2xl text-ink-300" aria-hidden>→</span>
+      </Link>
+    </div>
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {tiles.map(([label, value]) => (
         <div key={label} className="card p-5">
@@ -55,5 +69,6 @@ export default async function AdminOverview({ params }: { params: Promise<{ loca
         </div>
       ))}
     </div>
+    </>
   );
 }

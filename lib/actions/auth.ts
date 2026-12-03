@@ -36,18 +36,21 @@ export async function signUp(_: ActionState, fd: FormData): Promise<ActionState>
     .safeParse({ email: fd.get('email'), password: fd.get('password'), fullName: fd.get('fullName') });
   if (!parsed.success) return { error: 'invalid_form' };
 
+  const role = fd.get('role') === 'seller' ? 'seller' : 'buyer';
+  // Sellers continue with their application after confirming their e-mail; buyers go shopping.
+  const dest = role === 'seller' ? `/${locale}/vendeur/candidature` : `/${locale}/marche`;
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { full_name: parsed.data.fullName, locale },
-      emailRedirectTo: `${site()}/auth/callback?next=/${locale}/compte`
+      data: { full_name: parsed.data.fullName, locale, intent: role },
+      emailRedirectTo: `${site()}/auth/callback?next=${encodeURIComponent(dest)}`
     }
   });
   if (error) return { error: toErrorCode(error) };
-  if (!data.session) return { ok: 'auth.checkEmail' };
-  redirect(`/${locale}/compte`);
+  if (!data.session) return { ok: role === 'seller' ? 'auth.checkEmailSeller' : 'auth.checkEmail' };
+  redirect(dest);
 }
 
 export async function requestPasswordReset(_: ActionState, fd: FormData): Promise<ActionState> {

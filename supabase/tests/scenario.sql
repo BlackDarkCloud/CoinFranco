@@ -7,6 +7,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
  ('44444444-4444-4444-4444-444444444444','other@test.gh','{"full_name":"Other"}');
 insert into public.user_roles values ('33333333-3333-3333-3333-333333333333','finance_admin',null,now());
 
+-- Approved seller (migration 4 requires it)
+insert into public.seller_accounts (user_id, display_name, setup_completed_at) values ('11111111-1111-1111-1111-111111111111','Awa Shop', now());
 -- Seller publishes a GH₵300 fashion product in Accra + Kumasi (as the seller, through RLS)
 set role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}',false);
@@ -14,6 +16,11 @@ insert into public.products (id, seller_id, category_id, title, price_pesewas, q
 select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','11111111-1111-1111-1111-111111111111', id, 'Robe en wax', 30000, 2, true, true
 from public.categories where slug='mode-femme';
 insert into public.product_cities select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', id from public.cities where slug in ('accra','kumasi');
+reset role;
+select set_config('request.jwt.claims','{}',false);
+update public.products set status='active', approved_at=now() where id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'; -- moderator approval
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}',false);
 \echo '-- seller tries to bump own view_count (must fail):'
 \set ON_ERROR_STOP 0
 update public.products set view_count = 999;

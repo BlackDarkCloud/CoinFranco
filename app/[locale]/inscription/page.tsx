@@ -6,25 +6,28 @@ import { SubmitButton } from '@/components/submit-button';
 import { Field } from '@/components/ui';
 import { signUp } from '@/lib/actions/auth';
 
-export default async function SignupPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function SignupPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ role?: string }> }) {
   const { locale } = await params;
+  const { role } = await searchParams;
+  const seller = role === 'seller';
   setRequestLocale(locale);
   const t = await getTranslations('auth');
 
   return (
     <AuthShell
-      title={t('signupTitle')}
-      subtitle={t('signupSubtitle')}
+      title={seller ? t('signupSellerTitle') : t('signupTitle')}
+      subtitle={seller ? t('signupSellerSubtitle') : t('signupSubtitle')}
       footer={
         <>
           {t('haveAccount')}{' '}
-          <Link href="/connexion" className="font-semibold text-ink-800 underline-offset-4 hover:underline">
+          <Link href={seller ? '/connexion?next=/vendeur/candidature' : '/connexion'} className="font-semibold text-ink-800 underline-offset-4 hover:underline">
             {t('loginButton')}
           </Link>
         </>
       }
     >
       <ActionForm action={signUp}>
+        <input type="hidden" name="role" value={seller ? 'seller' : 'buyer'} />
         <Field label={t('fullName')} htmlFor="fullName">
           <input id="fullName" name="fullName" autoComplete="name" required minLength={2} maxLength={120} className="input" />
         </Field>

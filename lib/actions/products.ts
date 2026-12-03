@@ -15,7 +15,10 @@ const schema = z.object({
   description: z.string().trim().max(5000),
   category_id: z.string().uuid(),
   business_id: z.string().uuid().nullable(),
+  kind: z.enum(['product', 'service']),
+  price_type: z.enum(['fixed', 'from', 'quote']),
   price: z.string().transform((v, ctx) => {
+    if (v.trim() === '') return null;
     const p = parseGHSToPesewas(v);
     if (p === null || p < 100) {
       ctx.addIssue({ code: z.ZodIssueCode.custom });
@@ -64,9 +67,11 @@ export async function saveProduct(fd: FormData): Promise<SaveProductResult> {
     description: fd.get('description') ?? '',
     category_id: fd.get('category_id'),
     business_id: fd.get('business_id') || null,
+    kind: fd.get('kind') ?? 'product',
+    price_type: fd.get('price_type') ?? 'fixed',
     price: String(fd.get('price') ?? ''),
-    condition: fd.get('condition'),
-    quantity: fd.get('quantity'),
+    condition: fd.get('condition') ?? 'new',
+    quantity: fd.get('quantity') ?? 1,
     specs: fd.get('specs') ?? '',
     delivery_available: fd.get('delivery_available') === 'on',
     pickup_available: fd.get('pickup_available') === 'on',
@@ -76,7 +81,10 @@ export async function saveProduct(fd: FormData): Promise<SaveProductResult> {
   });
   if (!parsed.success) return { error: 'invalid_form' };
   const d = parsed.data;
-  if (!d.delivery_available && !d.pickup_available) return { error: 'invalid_form' };
+  const isService = d.kind === 'service';
+  if (!isService && !d.delivery_available && !d.pickup_available) return { error: 'invalid_form' };
+  if (!isService && d.price === null) return { error: 'invalid_form' };
+  if (d.price_type !== 'quote' && d.price === null) return { error: 'invalid_form' };
   // Uploaded files must sit in the user's own storage folder.
   if (d.new_images.some((p) => !p.startsWith(`${user.id}/`) || p.includes('..'))) return { error: 'not_allowed' };
 
@@ -84,7 +92,9 @@ export async function saveProduct(fd: FormData): Promise<SaveProductResult> {
     title: d.title,
     description: d.description,
     category_id: d.category_id,
-    price_pesewas: d.price,
+    kind: d.kind,
+    price_type: isService ? d.price_type : 'fixed',
+    price_pesewas: d.price_type === 'quote' && isService ? null : d.price,
     condition: d.condition,
     quantity: d.quantity,
     specs: parseSpecs(d.specs),
@@ -138,9 +148,11 @@ export async function saveProduct(fd: FormData): Promise<SaveProductResult> {
     }
   }
 
+  const { data: saved } = await supabase.from('products').select('status').eq('id', productId).maybeSingle();
   revalidatePath('/[locale]/marche', 'layout');
   revalidatePath('/[locale]/vendeur', 'page');
-  return { ok: 'publish.published', id: productId };
+  revalidatePath('/[locale]/admin', 'layout');
+  return { ok: saved?.status === 'pending_review' ? 'publish.submittedForReview' : 'publish.published', id: productId };
 }
 
 const statusSchema = z.object({ id: z.string().uuid(), status: z.enum(['active', 'paused', 'sold']) });

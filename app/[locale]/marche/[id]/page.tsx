@@ -9,13 +9,16 @@ import { ActionForm } from '@/components/action-form';
 import { SubmitButton } from '@/components/submit-button';
 import { Field } from '@/components/ui';
 import { startCheckout } from '@/lib/actions/orders';
+import { requestService } from '@/lib/actions/services';
 
 type Product = {
   id: string;
   seller_id: string;
   title: string;
   description: string;
-  price_pesewas: number;
+  kind: string;
+  price_type: string;
+  price_pesewas: number | null;
   condition: string;
   quantity: number;
   specs: Record<string, string>;
@@ -36,7 +39,7 @@ async function load(id: string) {
   const { data } = await supabase
     .from('products')
     .select(
-      'id, seller_id, title, description, price_pesewas, condition, quantity, specs, delivery_available, pickup_available, status, view_count, categories(name_fr, name_en, slug), product_images(path, sort_order), product_cities(city_id, cities(name)), profiles!products_seller_id_fkey(full_name), businesses(name, verification_status)'
+      'id, seller_id, kind, price_type, title, description, price_pesewas, condition, quantity, specs, delivery_available, pickup_available, status, view_count, categories(name_fr, name_en, slug), product_images(path, sort_order), product_cities(city_id, cities(name)), profiles!products_seller_id_fkey(full_name), businesses(name, verification_status)'
     )
     .eq('id', id)
     .maybeSingle();
@@ -64,7 +67,9 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
   const images = [...p.product_images].sort((a, b) => a.sort_order - b.sort_order);
   const cities = p.product_cities.map((c) => ({ id: c.city_id, name: c.cities?.name ?? '' }));
   const specs = Object.entries(p.specs ?? {});
-  const canBuy = p.status === 'active' && p.quantity > 0;
+  const isService = p.kind === 'service';
+  const canBuy = !isService && p.status === 'active' && p.quantity > 0;
+  const canRequest = isService && p.status === 'active';
   const isOwner = user?.id === p.seller_id;
 
   return (
@@ -121,12 +126,17 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
 
         <aside className="space-y-5 lg:sticky lg:top-28 lg:self-start">
           <div className="card p-6">
-            <span className="badge bg-ink-50 text-ink-600">{p.condition === 'used' ? tc('used') : tc('new')}</span>
+            <span className={`badge ${isService ? 'bg-leaf-700 text-white' : 'bg-ink-100 text-ink-600'}`}>{isService ? t('serviceBadge') : p.condition === 'used' ? tc('used') : tc('new')}</span>
+            {p.status !== 'active' ? <span className="badge ml-2 bg-gold-100 text-gold-800">{p.status === 'pending_review' ? t('underReview') : p.status}</span> : null}
             <h1 className="mt-3 font-display text-2xl font-semibold leading-tight sm:text-3xl">{p.title}</h1>
-            <p className="mt-3 font-display text-3xl font-semibold text-ink-950">{formatGHS(p.price_pesewas, locale)}</p>
-            <p className={`mt-1 text-sm ${canBuy ? 'text-leaf-600' : 'text-red-600'}`}>
-              {canBuy ? t('inStock', { count: p.quantity }) : t('outOfStock')}
+            <p className="mt-3 font-display text-3xl font-semibold text-ink-950">
+              {p.price_pesewas === null ? t('priceQuote') : `${p.price_type === 'from' ? t('priceFromPrefix') + ' ' : ''}${formatGHS(p.price_pesewas, locale)}`}
             </p>
+            {!isService ? (
+              <p className={`mt-1 text-sm ${canBuy ? 'text-leaf-600' : 'text-red-600'}`}>
+                {canBuy ? t('inStock', { count: p.quantity }) : t('outOfStock')}
+              </p>
+            ) : null}
             <dl className="mt-5 space-y-2 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-ink-500">{t('soldBy')}</dt>
@@ -139,14 +149,41 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
                 <dt className="text-ink-500">{t('availableIn')}</dt>
                 <dd className="text-right">{cities.map((c) => c.name).join(', ')}</dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-ink-500">{t('fulfilment')}</dt>
-                <dd className="text-right">
-                  {[p.pickup_available && tc('pickup'), p.delivery_available && tc('delivery')].filter(Boolean).join(' · ')}
-                </dd>
-              </div>
+              {!isService ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-ink-500">{t('fulfilment')}</dt>
+                  <dd className="text-right">
+                    {[p.pickup_available && tc('pickup'), p.delivery_available && tc('delivery')].filter(Boolean).join(' · ')}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
           </div>
+
+          {canRequest ? (
+            <div className="card overflow-hidden">
+              <div className="kente h-1" aria-hidden />
+              <div className="p-6">
+                <h2 className="font-semibold">{t('requestTitle')}</h2>
+                {isOwner ? (
+                  <p className="mt-3 text-sm text-ink-500">{t('ownProduct')}</p>
+                ) : !user ? (
+                  <Link href={`/connexion?next=/${locale}/marche/${p.id}`} className="btn-primary mt-4 w-full">{t('buyLogin')}</Link>
+                ) : (
+                  <ActionForm action={requestService} className="mt-4 space-y-4">
+                    <input type="hidden" name="service_id" value={p.id} />
+                    <Field label={t('requestMessage')} htmlFor="message">
+                      <textarea id="message" name="message" rows={4} required minLength={5} maxLength={1500} className="input" placeholder={t('requestPlaceholder')} />
+                    </Field>
+                    <Field label={t('phoneForOrder')} htmlFor="phone" hint={t('requestPhoneHint')}>
+                      <input id="phone" name="phone" type="tel" required className="input" placeholder="+233…" />
+                    </Field>
+                    <SubmitButton className="btn-gold w-full">{t('sendRequest')}</SubmitButton>
+                  </ActionForm>
+                )}
+              </div>
+            </div>
+          ) : null}
 
           {canBuy ? (
             <div className="card overflow-hidden">
@@ -176,13 +213,13 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
                         {p.pickup_available ? (
                           <label className="flex-1 cursor-pointer">
                             <input type="radio" name="fulfilment" value="pickup" defaultChecked className="peer sr-only" />
-                            <span className="btn-secondary w-full peer-checked:border-ink-800 peer-checked:bg-ink-800 peer-checked:text-white">{tc('pickup')}</span>
+                            <span className="btn-secondary w-full peer-checked:border-ink-950 peer-checked:bg-ink-950 peer-checked:text-white">{tc('pickup')}</span>
                           </label>
                         ) : null}
                         {p.delivery_available ? (
                           <label className="flex-1 cursor-pointer">
                             <input type="radio" name="fulfilment" value="delivery" defaultChecked={!p.pickup_available} className="peer sr-only" />
-                            <span className="btn-secondary w-full peer-checked:border-ink-800 peer-checked:bg-ink-800 peer-checked:text-white">{tc('delivery')}</span>
+                            <span className="btn-secondary w-full peer-checked:border-ink-950 peer-checked:bg-ink-950 peer-checked:text-white">{tc('delivery')}</span>
                           </label>
                         ) : null}
                       </div>
